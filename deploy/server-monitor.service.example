@@ -1,0 +1,27 @@
+[Unit]
+Description=Lightweight Server Resource Monitor (Go + Embedded Web UI)
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/server-monitor
+Environment=LISTEN_ADDR=127.0.0.1:18087
+Environment=DATA_DIR=/opt/server-monitor/data
+# Optional public IP badge displayed in the dashboard header
+# Environment=PUBLIC_IP=<YOUR_SERVER_IP>
+# Optional comma-separated systemd units to watch (auto-discovers syncthing@*.service too)
+# Environment=WATCHED_SERVICES=caddy.service,docker.service,tailscaled.service,ssh.service,server-monitor.service
+# Optional webhook alerts (supports Feishu/Lark, DingTalk, or generic JSON webhook)
+# Environment=ALERT_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/...
+ExecStart=/opt/server-monitor/server-monitor
+Restart=always
+RestartSec=3
+MemoryMax=128M
+CPUQuota=15%
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

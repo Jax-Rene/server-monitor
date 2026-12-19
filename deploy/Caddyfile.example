@@ -1,0 +1,33 @@
+# Example Caddy configuration for server-monitor.
+# 1. Generate a password hash: caddy hash-password --plaintext "<STRONG_PASSWORD>"
+# 2. Save auth snippet to /etc/caddy/auth/server-monitor.caddy (chmod 640, root:caddy):
+#      basic_auth {
+#          admin <BCRYPT_HASH>
+#      }
+# 3. Replace <YOUR_DOMAIN> below and run:
+#      caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+
+<YOUR_DOMAIN> {
+    import /etc/caddy/auth/server-monitor.caddy
+
+    # Disable compression & buffering on the SSE stream so 2s updates flush immediately
+    @sse path /api/stream
+    handle @sse {
+        reverse_proxy 127.0.0.1:18087 {
+            flush_interval -1
+        }
+    }
+
+    handle {
+        encode zstd gzip
+        reverse_proxy 127.0.0.1:18087
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        X-Frame-Options "DENY"
+        X-Robots-Tag "noindex, nofollow, noarchive"
+    }
+}

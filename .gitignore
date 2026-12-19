@@ -1,0 +1,8 @@
+build/
+data/
+.DS_Store
+.env
+.env.*
+*.out
+*.test
+*.log

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>服务器监控台 · Server Monitor</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-dot"></div>
+        <div>
+          <div class="brand-title">
+            <span id="hostname">loading...</span>
+            <span class="host-ip" id="host-ip"></span>
+          </div>
+          <div class="brand-sub" id="host-meta">正在连接监控服务...</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="uptime-pill" id="uptime-pill">运行 --</div>
+        <div class="range-group" role="group" aria-label="时间范围">
+          <button class="range-btn" data-range="15m">15m</button>
+          <button class="range-btn active" data-range="1h">1h</button>
+          <button class="range-btn" data-range="6h">6h</button>
+          <button class="range-btn" data-range="24h">24h</button>
+          <button class="range-btn" data-range="7d">7d</button>
+        </div>
+        <button class="icon-btn" id="pause-btn" title="暂停/恢复实时刷新">暂停</button>
+        <div class="live-pill" id="live-pill">
+          <span class="pulse"></span>
+          <span id="live-text">连接中</span>
+        </div>
+      </div>
+    </header>
+
+    <section id="alerts-banner" class="alerts-banner hidden"></section>
+
+    <section class="kpi-grid">
+      <!-- CPU -->
+      <article class="card kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">CPU 使用率</span>
+          <span class="kpi-badge" id="cpu-cores">-- 核心</span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value mono" id="cpu-pct">--%</span>
+          <span class="kpi-sub mono" id="cpu-load">Load -- / -- / --</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill accent-cyan" id="cpu-bar" style="width:0%"></div>
+        </div>
+        <div class="kpi-meta-row mono">
+          <span>User <b id="cpu-user">--</b></span>
+          <span>Sys <b id="cpu-sys">--</b></span>
+          <span>IO <b id="cpu-io">--</b></span>
+          <span>Steal <b id="cpu-steal">--</b></span>
+        </div>
+        <div class="core-bars" id="cpu-core-bars"></div>
+      </article>
+
+      <!-- Memory & Swap -->
+      <article class="card kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">内存 & Swap</span>
+          <span class="kpi-badge mono" id="mem-avail">可用 --</span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value mono" id="mem-pct">--%</span>
+          <span class="kpi-sub mono" id="mem-used">-- / --</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill accent-emerald" id="mem-bar" style="width:0%"></div>
+        </div>
+        <div class="kpi-meta-row mono">
+          <span>Cache <b id="mem-cache">--</b></span>
+          <span>Free <b id="mem-free">--</b></span>
+        </div>
+        <div class="swap-box">
+          <div class="swap-head mono">
+            <span>Swap</span>
+            <span id="swap-text">-- / -- (--)</span>
+          </div>
+          <div class="progress-track thin">
+            <div class="progress-fill accent-violet" id="swap-bar" style="width:0%"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Disk -->
+      <article class="card kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">根分区磁盘 (/)</span>
+          <span class="kpi-badge mono" id="disk-avail">剩余 --</span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value mono" id="disk-pct">--%</span>
+          <span class="kpi-sub mono" id="disk-used">-- / --</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill accent-amber" id="disk-bar" style="width:0%"></div>
+        </div>
+        <div class="kpi-meta-row mono">
+          <span>读 <b id="disk-read">--</b></span>
+          <span>写 <b id="disk-write">--</b></span>
+          <span>IOPS <b id="disk-iops">--</b></span>
+        </div>
+        <div class="kpi-foot mono" id="disk-total-rw">累计读 -- · 写 --</div>
+      </article>
+
+      <!-- Network -->
+      <article class="card kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">网络流量</span>
+          <span class="kpi-badge mono" id="net-iface">eth0</span>
+        </div>
+        <div class="net-speed-grid">
+          <div class="net-speed-item">
+            <span class="net-dir down">↓ 下行</span>
+            <span class="net-val mono" id="net-rx">--</span>
+          </div>
+          <div class="net-speed-item">
+            <span class="net-dir up">↑ 上行</span>
+            <span class="net-val mono" id="net-tx">--</span>
+          </div>
+        </div>
+        <div class="kpi-meta-row mono">
+          <span>总入 <b id="net-rx-total">--</b></span>
+          <span>总出 <b id="net-tx-total">--</b></span>
+        </div>
+        <div class="tcp-pills mono">
+          <span class="pill">ESTAB <b id="tcp-estab">0</b></span>
+          <span class="pill">TIME_WAIT <b id="tcp-tw">0</b></span>
+          <span class="pill">LISTEN <b id="tcp-listen">0</b></span>
+        </div>
+      </article>
+    </section>
+
+    <section class="charts-grid">
+      <article class="card chart-card">
+        <div class="card-head">
+          <h3>CPU 与 IOWait 趋势</h3>
+          <div class="legend">
+            <span><i class="dot bg-cyan"></i>CPU %</span>
+            <span><i class="dot bg-amber"></i>IOWait %</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-cpu"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="card-head">
+          <h3>内存与 Swap 趋势</h3>
+          <div class="legend">
+            <span><i class="dot bg-emerald"></i>内存 %</span>
+            <span><i class="dot bg-violet"></i>Swap %</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-mem"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="card-head">
+          <h3>网络吞吐 (主网卡)</h3>
+          <div class="legend">
+            <span><i class="dot bg-sky"></i>下行 RX</span>
+            <span><i class="dot bg-rose"></i>上行 TX</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-net"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="card-head">
+          <h3>磁盘 I/O 吞吐</h3>
+          <div class="legend">
+            <span><i class="dot bg-cyan"></i>读取 Read</span>
+            <span><i class="dot bg-amber"></i>写入 Write</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-disk"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Docker Containers -->
+    <section class="card">
+      <div class="card-head">
+        <h3>Docker 容器状态</h3>
+        <div class="summary-pills mono" id="docker-summary">
+          <span class="pill">加载中...</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>容器名称</th>
+              <th>镜像</th>
+              <th>状态</th>
+              <th class="num">CPU</th>
+              <th>内存占用</th>
+              <th class="num">网络 (RX / TX)</th>
+              <th class="num">块 I/O (R / W)</th>
+              <th>端口映射</th>
+            </tr>
+          </thead>
+          <tbody id="docker-tbody">
+            <tr><td colspan="8" class="empty">正在读取容器数据...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <!-- Top Processes -->
+      <article class="card span-2">
+        <div class="card-head wrap">
+          <h3>进程资源排行</h3>
+          <div class="table-controls">
+            <input type="search" id="proc-filter" class="filter-input" placeholder="过滤进程名 / 用户 / 命令..." />
+            <div class="sort-group">
+              <button class="sort-btn active" data-sort="cpu">按 CPU</button>
+              <button class="sort-btn" data-sort="mem">按内存</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap proc-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="num">PID</th>
+                <th>进程名</th>
+                <th>用户</th>
+                <th class="num">CPU</th>
+                <th class="num">内存 (RSS)</th>
+                <th>状态</th>
+                <th>命令</th>
+              </tr>
+            </thead>
+            <tbody id="proc-tbody">
+              <tr><td colspan="7" class="empty">正在读取进程列表...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Disk Breakdown -->
+      <article class="card">
+        <div class="card-head">
+          <h3>磁盘空间分布</h3>
+          <span class="muted mono" id="breakdown-status">扫描中...</span>
+        </div>
+        <div id="mounts-list" class="mounts-list"></div>
+        <div class="divider"></div>
+        <div class="section-sub">目录占用 Top (每 10 分钟后台刷新)</div>
+        <div id="breakdown-list" class="breakdown-list"></div>
+      </article>
+
+      <!-- Systemd & Network Interfaces -->
+      <article class="card">
+        <div class="card-head">
+          <h3>系统服务 & 网卡</h3>
+          <span class="muted mono" id="services-count">-- 个服务</span>
+        </div>
+        <div id="services-list" class="services-list"></div>
+        <div class="divider"></div>
+        <div class="section-sub">网络接口明细</div>
+        <div id="ifaces-list" class="ifaces-list"></div>
+      </article>
+    </section>
+
+    <footer class="footer mono">
+      <span>server-monitor v1.0.0 · 2s 实时采样 · 7 天历史持久化</span>
+      <span id="last-updated">等待数据...</span>
+    </footer>
+  </div>
+
+  <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
