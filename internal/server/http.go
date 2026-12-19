@@ -7,23 +7,26 @@ import (
 	"net/http"
 	"time"
 
+	"server-monitor/internal/alert"
 	"server-monitor/internal/collector"
 	"server-monitor/internal/storage"
 )
 
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 type Server struct {
 	collector *collector.Collector
 	history   *storage.HistoryStore
+	alerts    *alert.Engine
 	webFS     fs.FS
 	startedAt time.Time
 }
 
-func New(c *collector.Collector, h *storage.HistoryStore, webFS fs.FS) *Server {
+func New(c *collector.Collector, h *storage.HistoryStore, a *alert.Engine, webFS fs.FS) *Server {
 	return &Server{
 		collector: c,
 		history:   h,
+		alerts:    a,
 		webFS:     webFS,
 		startedAt: time.Now(),
 	}
@@ -35,6 +38,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/snapshot", s.handleSnapshot)
 	mux.HandleFunc("/api/history", s.handleHistory)
 	mux.HandleFunc("/api/stream", s.handleStream)
+	mux.HandleFunc("/api/alerts/status", s.handleAlertsStatus)
+	mux.HandleFunc("/api/alerts/test", s.handleAlertsTest)
 
 	fileServer := http.FileServer(http.FS(s.webFS))
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +75,42 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		"range":  rng,
 		"points": pts,
 	})
+}
+
+func (s *Server) handleAlertsStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.alerts == nil {
+		writeJSON(w, http.StatusOK, alert.StatusResponse{})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.alerts.Status())
+}
+
+func (s *Server) handleAlertsTest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.alerts == nil {
+		writeJSON(w, http.StatusBadRequest, alert.TestResult{Error: "alert engine unavailable"})
+		return
+	}
+	st := s.alerts.Status()
+	if !st.Email.Enabled && !st.WebhookEnabled {
+		writeJSON(w, http.StatusBadRequest, alert.TestResult{
+			Error: "尚未配置邮件或 Webhook 告警通道，请先在服务器 /opt/server-monitor/alert.env 中填写 SMTP 参数",
+		})
+		return
+	}
+	res := s.alerts.SendTest(s.collector.Latest())
+	code := http.StatusOK
+	if !res.OK {
+		code = http.StatusBadGateway
+	}
+	writeJSON(w, code, res)
 }
 
 func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {

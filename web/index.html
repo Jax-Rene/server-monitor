@@ -22,6 +22,10 @@
 
       <div class="topbar-controls">
         <div class="uptime-pill" id="uptime-pill">运行 --</div>
+        <div class="alert-status-group" id="alert-status-group">
+          <span class="mail-pill" id="mail-pill" title="邮件告警状态">邮件检测中</span>
+          <button class="icon-btn hidden" id="test-mail-btn" title="发送一封测试邮件验证 SMTP">测试邮件</button>
+        </div>
         <div class="range-group" role="group" aria-label="时间范围">
           <button class="range-btn" data-range="15m">15m</button>
           <button class="range-btn active" data-range="1h">1h</button>
@@ -281,11 +285,12 @@
     </section>
 
     <footer class="footer mono">
-      <span>server-monitor v1.0.0 · 2s 实时采样 · 7 天历史持久化</span>
+      <span>server-monitor v1.1.0 · 2s 实时采样 · 7 天历史持久化 · 异常邮件预警</span>
       <span id="last-updated">等待数据...</span>
     </footer>
   </div>
 
+  <div id="toast" class="toast hidden"></div>
   <div id="chart-tooltip" class="chart-tooltip hidden"></div>
   <script src="/app.js"></script>
 </body>

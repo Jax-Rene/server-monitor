@@ -11,10 +11,12 @@ Environment=LISTEN_ADDR=127.0.0.1:18087
 Environment=DATA_DIR=/opt/server-monitor/data
 # Optional public IP badge displayed in the dashboard header
 # Environment=PUBLIC_IP=<YOUR_SERVER_IP>
+# Optional dashboard URL included inside alert emails
+# Environment=DASHBOARD_URL=https://<YOUR_DOMAIN>
 # Optional comma-separated systemd units to watch (auto-discovers syncthing@*.service too)
 # Environment=WATCHED_SERVICES=caddy.service,docker.service,tailscaled.service,ssh.service,server-monitor.service
-# Optional webhook alerts (supports Feishu/Lark, DingTalk, or generic JSON webhook)
-# Environment=ALERT_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/...
+# Optional SMTP email / webhook alert secrets (leading '-' keeps service starting if file is absent)
+EnvironmentFile=-/opt/server-monitor/alert.env
 ExecStart=/opt/server-monitor/server-monitor
 Restart=always
 RestartSec=3

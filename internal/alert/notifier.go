@@ -33,6 +33,22 @@ func NewNotifier(webhookURL string, cooldown time.Duration) *Notifier {
 	}
 }
 
+func (n *Notifier) Enabled() bool {
+	return n.webhookURL != ""
+}
+
+// SendImmediate sends alert items immediately without per-key cooldown (used by Engine).
+func (n *Notifier) SendImmediate(hostname string, alerts []collector.AlertItem) {
+	if n.webhookURL == "" || len(alerts) == 0 {
+		return
+	}
+	go func() {
+		for _, a := range alerts {
+			n.sendOne(hostname, a)
+		}
+	}()
+}
+
 func (n *Notifier) Notify(hostname string, alerts []collector.AlertItem) {
 	if n.webhookURL == "" || len(alerts) == 0 {
 		return

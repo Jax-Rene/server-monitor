@@ -760,6 +760,68 @@
     };
   }
 
+  let toastTimer = null;
+  function showToast(msg, kind = 'ok') {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = `toast ${kind}`;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.add('hidden');
+    }, 4500);
+  }
+
+  async function loadAlertStatus() {
+    const pill = document.getElementById('mail-pill');
+    const btn = document.getElementById('test-mail-btn');
+    if (!pill || !btn) return;
+    try {
+      const resp = await fetch('/api/alerts/status', { credentials: 'same-origin' });
+      if (!resp.ok) return;
+      const st = await resp.json();
+      if (st.email && st.email.enabled) {
+        pill.textContent = '邮件告警已启用';
+        pill.classList.add('enabled');
+        const rcpts = (st.email.recipients || []).join(', ');
+        pill.title = `SMTP: ${st.email.host}:${st.email.port} → ${rcpts} (冷却 ${st.cooldown})`;
+        btn.classList.remove('hidden');
+      } else {
+        pill.textContent = '邮件未配置';
+        pill.classList.remove('enabled');
+        pill.title = '在服务器 /opt/server-monitor/alert.env 配置 SMTP 参数后重启服务即可启用';
+        btn.classList.add('hidden');
+      }
+    } catch (_) {
+      pill.textContent = '告警状态未知';
+    }
+  }
+
+  async function sendTestAlert() {
+    const btn = document.getElementById('test-mail-btn');
+    if (!btn) return;
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = '发送中...';
+    try {
+      const resp = await fetch('/api/alerts/test', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.ok) {
+        showToast('测试邮件已发送，请查收邮箱（含垃圾箱）', 'ok');
+      } else {
+        showToast(`发送失败：${data.error || resp.statusText}`, 'err');
+      }
+    } catch (e) {
+      showToast(`发送失败：${e.message || '网络异常'}`, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
   function bindEvents() {
     document.querySelectorAll('.range-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -792,6 +854,11 @@
       setLiveStatus(true, state.paused ? '已暂停' : '实时');
     });
 
+    const testBtn = document.getElementById('test-mail-btn');
+    if (testBtn) {
+      testBtn.addEventListener('click', () => sendTestAlert());
+    }
+
     window.addEventListener('resize', () => redrawCharts());
 
     // Refresh long-range history periodically
@@ -804,6 +871,7 @@
 
   initCharts();
   bindEvents();
+  loadAlertStatus();
   loadHistory(state.range);
   connectSSE();
 })();

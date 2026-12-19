@@ -26,7 +26,6 @@ func main() {
 	defaultListen := envOr("LISTEN_ADDR", "127.0.0.1:18087")
 	defaultDataDir := envOr("DATA_DIR", "/opt/server-monitor/data")
 	defaultPublicIP := envOr("PUBLIC_IP", "")
-	defaultWebhook := envOr("ALERT_WEBHOOK_URL", "")
 	watchedServices := splitCSV(envOr("WATCHED_SERVICES", ""))
 
 	listenAddr := flag.String("listen", defaultListen, "HTTP listen address")
@@ -44,19 +43,23 @@ func main() {
 		log.Fatalf("init history store (%s): %v", *dataDir, err)
 	}
 
-	notifier := alert.NewNotifier(defaultWebhook, 15*time.Minute)
+	alertCfg := alert.ConfigFromEnv()
+	alertEngine := alert.NewEngine(alertCfg, hist.Query)
+	if alertCfg.Email.Host != "" {
+		log.Printf("email alerting configured: %s:%d -> %v", alertCfg.Email.Host, alertCfg.Email.Port, alertEngine.Status().Email.Recipients)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	col := collector.New(*publicIP, watchedServices, func(pt collector.HistoryPoint, snap collector.Snapshot) {
 		hist.Add(pt)
-		notifier.Notify(snap.Host.Hostname, snap.Alerts)
+		alertEngine.Evaluate(snap)
 	})
 	col.Start(ctx)
 	hist.StartCompactor(ctx)
 
-	srv := server.New(col, hist, webSub)
+	srv := server.New(col, hist, alertEngine, webSub)
 	httpSrv := &http.Server{
 		Addr:              *listenAddr,
 		Handler:           srv.Handler(),
