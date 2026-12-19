@@ -68,12 +68,21 @@ systemctl restart server-monitor
 
 Then check status in the dashboard header or click **测试邮件** (`POST /api/alerts/test`).
 
+## Authentication (API Key)
+
+When `API_KEY` is configured (via env var or `/opt/server-monitor/alert.env`), all monitoring endpoints require authentication without using browser Basic Auth popups:
+
+- **Web UI**: Opens directly to a dark API Key unlock screen (works in desktop browsers, mobile, and IDE webviews). Successful unlock issues a 30-day `HttpOnly` session cookie (`sm_session`). Failed attempts are rate-limited (10 failures / 5 minutes per IP → `429 Too Many Requests`).
+- **Auto-unlock link**: `https://<YOUR_DOMAIN>/?key=<API_KEY>` (automatically logs in and strips `?key=` from the address bar).
+- **Programmatic access**: Pass `X-API-Key: <API_KEY>`, `Authorization: Bearer <API_KEY>`, or `?key=<API_KEY>`.
+
 ## Configuration (Environment Variables)
 
 | Variable | Default | Description |
 |---|---|---|
 | `LISTEN_ADDR` | `127.0.0.1:18087` | HTTP listen address (`--listen` flag overrides) |
 | `DATA_DIR` | `/opt/server-monitor/data` | Persistent history directory (`--data-dir` flag overrides) |
+| `API_KEY` | `""` | API key for Web UI unlock and API protection (`--api-key` flag overrides) |
 | `PUBLIC_IP` | `""` | Optional IP badge shown in the header (`--public-ip` flag overrides) |
 | `DASHBOARD_URL` | `""` | Optional URL included inside alert emails |
 | `WATCHED_SERVICES` | `caddy,docker,tailscaled,ssh,server-monitor` | Comma-separated systemd units to monitor |
@@ -85,12 +94,15 @@ Then check status in the dashboard header or click **测试邮件** (`POST /api/
 
 ## API Endpoints
 
-- `GET /api/health` — liveness status, version, and uptime
-- `GET /api/snapshot` — full current server snapshot
-- `GET /api/history?range=15m|1h|6h|24h|7d` — historical time-series points
-- `GET /api/stream` — Server-Sent Events stream pushing `event: snapshot` every 2 seconds
-- `GET /api/alerts/status` — alert configuration status (masked recipients), thresholds, and recent events
-- `POST /api/alerts/test` — send a test notification over configured channels
+- `GET /api/health` — liveness status, version, uptime, and `authRequired` (public)
+- `GET /api/auth/status` — returns `{authRequired, authenticated}` (public)
+- `POST /api/auth/login` — verify `{apiKey}` and set `HttpOnly` session cookie (public, rate-limited)
+- `POST /api/auth/logout` — clear session cookie (public)
+- `GET /api/snapshot` — full current server snapshot (auth required)
+- `GET /api/history?range=15m|1h|6h|24h|7d` — historical time-series points (auth required)
+- `GET /api/stream` — Server-Sent Events stream pushing `event: snapshot` every 2 seconds (auth required)
+- `GET /api/alerts/status` — alert configuration status (masked recipients), thresholds, and recent events (auth required)
+- `POST /api/alerts/test` — send a test notification over configured channels (auth required)
 
 ## Local Development
 
@@ -117,10 +129,10 @@ systemctl daemon-reload && systemctl restart server-monitor
 
 Subsequent deploys preserve your existing `/etc/systemd/system/server-monitor.service`.
 
-### 2. Expose via Caddy + HTTPS + Basic Auth
+### 2. Expose via Caddy + HTTPS
 
 1. Point a DNS A record (if using Cloudflare, keep it **DNS-only** so Caddy issues TLS directly and SSE streams without proxy buffering) to your server IP.
-2. Copy `deploy/Caddyfile.example` into `/etc/caddy/Caddyfile`, replace `<YOUR_DOMAIN>`, and create `/etc/caddy/auth/server-monitor.caddy` with `caddy hash-password`.
+2. Copy `deploy/Caddyfile.example` into `/etc/caddy/Caddyfile` and replace `<YOUR_DOMAIN>` (authentication is handled natively by `API_KEY`).
 3. Validate and reload:
 
 ```bash

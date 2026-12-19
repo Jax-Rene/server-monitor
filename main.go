@@ -26,11 +26,13 @@ func main() {
 	defaultListen := envOr("LISTEN_ADDR", "127.0.0.1:18087")
 	defaultDataDir := envOr("DATA_DIR", "/opt/server-monitor/data")
 	defaultPublicIP := envOr("PUBLIC_IP", "")
+	defaultAPIKey := envOr("API_KEY", "")
 	watchedServices := splitCSV(envOr("WATCHED_SERVICES", ""))
 
 	listenAddr := flag.String("listen", defaultListen, "HTTP listen address")
 	dataDir := flag.String("data-dir", defaultDataDir, "Directory for persistent history storage")
 	publicIP := flag.String("public-ip", defaultPublicIP, "Optional public IP label shown in UI")
+	apiKey := flag.String("api-key", defaultAPIKey, "Optional API key for authentication")
 	flag.Parse()
 
 	webSub, err := fs.Sub(embeddedWeb, "web")
@@ -59,7 +61,12 @@ func main() {
 	col.Start(ctx)
 	hist.StartCompactor(ctx)
 
-	srv := server.New(col, hist, alertEngine, webSub)
+	srv := server.New(col, hist, alertEngine, *apiKey, webSub)
+	if *apiKey != "" {
+		log.Println("API key authentication enabled")
+	} else {
+		log.Println("API key authentication disabled (set API_KEY to protect endpoints)")
+	}
 	httpSrv := &http.Server{
 		Addr:              *listenAddr,
 		Handler:           srv.Handler(),

@@ -34,6 +34,7 @@
           <button class="range-btn" data-range="7d">7d</button>
         </div>
         <button class="icon-btn" id="pause-btn" title="暂停/恢复实时刷新">暂停</button>
+        <button class="icon-btn hidden" id="logout-btn" title="退出登录">锁定</button>
         <div class="live-pill" id="live-pill">
           <span class="pulse"></span>
           <span id="live-text">连接中</span>
@@ -285,9 +286,24 @@
     </section>
 
     <footer class="footer mono">
-      <span>server-monitor v1.1.0 · 2s 实时采样 · 7 天历史持久化 · 异常邮件预警</span>
+      <span>server-monitor v1.2.0 · 2s 实时采样 · 7 天历史持久化 · 异常邮件预警</span>
       <span id="last-updated">等待数据...</span>
     </footer>
+  </div>
+
+  <div id="auth-overlay" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="logo-dot"></div>
+        <h2>服务器监控台</h2>
+      </div>
+      <p class="auth-sub">请输入 API Key 解锁访问实时监控数据</p>
+      <form id="auth-form" class="auth-form">
+        <input type="password" id="api-key-input" class="auth-input mono" placeholder="输入 API Key" autocomplete="current-password" required />
+        <button type="submit" id="auth-submit" class="auth-btn">解锁</button>
+      </form>
+      <div id="auth-error" class="auth-error hidden"></div>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

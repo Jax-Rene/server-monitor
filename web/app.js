@@ -10,6 +10,8 @@
     history: [],
     eventSource: null,
     pollTimer: null,
+    authRequired: false,
+    started: false,
   };
 
   const charts = {};
@@ -671,6 +673,10 @@
   async function loadHistory(range) {
     try {
       const resp = await fetch(`/api/history?range=${encodeURIComponent(range)}`, { credentials: 'same-origin' });
+      if (resp.status === 401) {
+        showAuthOverlay();
+        return;
+      }
       if (!resp.ok) return;
       const data = await resp.json();
       if (Array.isArray(data.points)) {
@@ -712,6 +718,10 @@
       if (state.paused) return;
       try {
         const resp = await fetch('/api/snapshot', { credentials: 'same-origin' });
+        if (resp.status === 401) {
+          showAuthOverlay();
+          return;
+        }
         if (resp.ok) {
           const snap = await resp.json();
           handleIncomingSnapshot(snap);
@@ -778,6 +788,10 @@
     if (!pill || !btn) return;
     try {
       const resp = await fetch('/api/alerts/status', { credentials: 'same-origin' });
+      if (resp.status === 401) {
+        showAuthOverlay();
+        return;
+      }
       if (!resp.ok) return;
       const st = await resp.json();
       if (st.email && st.email.enabled) {
@@ -859,19 +873,120 @@
       testBtn.addEventListener('click', () => sendTestAlert());
     }
 
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+        showAuthOverlay();
+      });
+    }
+
+    const authForm = document.getElementById('auth-form');
+    if (authForm) {
+      authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('api-key-input');
+        const errEl = document.getElementById('auth-error');
+        const btn = document.getElementById('auth-submit');
+        errEl.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = '验证中...';
+        try {
+          const resp = await fetch('/api/auth/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiKey: input.value.trim() }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (resp.ok && data.ok) {
+            input.value = '';
+            startDashboard();
+          } else {
+            errEl.textContent = data.error || '验证失败，请重试';
+            errEl.classList.remove('hidden');
+          }
+        } catch (_) {
+          errEl.textContent = '网络异常，请重试';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '解锁';
+        }
+      });
+    }
+
     window.addEventListener('resize', () => redrawCharts());
 
     // Refresh long-range history periodically
     setInterval(() => {
-      if (!state.paused && state.range !== '15m' && state.range !== '1h') {
+      if (state.started && !state.paused && state.range !== '15m' && state.range !== '1h') {
         loadHistory(state.range);
       }
     }, 30000);
   }
 
-  initCharts();
-  bindEvents();
-  loadAlertStatus();
-  loadHistory(state.range);
-  connectSSE();
+  function disconnectStreams() {
+    if (state.eventSource) {
+      state.eventSource.close();
+      state.eventSource = null;
+    }
+    stopFallbackPolling();
+    state.started = false;
+  }
+
+  function showAuthOverlay() {
+    disconnectStreams();
+    setLiveStatus(false, '未解锁');
+    const overlay = document.getElementById('auth-overlay');
+    const input = document.getElementById('api-key-input');
+    const logoutBtn = document.getElementById('logout-btn');
+    if (overlay) overlay.classList.remove('hidden');
+    if (logoutBtn) logoutBtn.classList.add('hidden');
+    if (input) setTimeout(() => input.focus(), 50);
+  }
+
+  function startDashboard() {
+    const overlay = document.getElementById('auth-overlay');
+    const logoutBtn = document.getElementById('logout-btn');
+    if (overlay) overlay.classList.add('hidden');
+    if (logoutBtn) logoutBtn.classList.toggle('hidden', !state.authRequired);
+    state.started = true;
+    loadAlertStatus();
+    loadHistory(state.range);
+    connectSSE();
+  }
+
+  async function bootstrap() {
+    initCharts();
+    bindEvents();
+
+    // Auto-unlock via ?key= or ?api_key= query param, then strip from URL bar
+    const params = new URLSearchParams(window.location.search);
+    const urlKey = params.get('key') || params.get('api_key');
+    if (urlKey) {
+      await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: urlKey.trim() }),
+      }).catch(() => {});
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    try {
+      const resp = await fetch('/api/auth/status', { credentials: 'same-origin' });
+      const st = await resp.json();
+      state.authRequired = Boolean(st.authRequired);
+      if (st.authRequired && !st.authenticated) {
+        showAuthOverlay();
+        return;
+      }
+    } catch (_) {
+      // fall through and try loading
+    }
+    startDashboard();
+  }
+
+  bootstrap();
 })();
