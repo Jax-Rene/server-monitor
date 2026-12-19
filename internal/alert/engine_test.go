@@ -178,4 +178,12 @@ func TestMaskEmailAndRenderMIME(t *testing.T) {
 	if !strings.Contains(raw, "MIME-Version: 1.0") || !strings.Contains(raw, "multipart/alternative") {
 		t.Fatalf("invalid MIME message headers")
 	}
+	if !strings.Contains(raw, "Content-Transfer-Encoding: base64") {
+		t.Fatalf("expected base64 Content-Transfer-Encoding")
+	}
+	for i, line := range strings.Split(raw, "\r\n") {
+		if len(line) > 998 {
+			t.Fatalf("RFC 5321 violation: line %d has %d octets (> 998)", i+1, len(line))
+		}
+	}
 }

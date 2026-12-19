@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"html"
@@ -236,21 +237,36 @@ func buildMIMEMessage(from string, to []string, subject, plainBody, htmlBody str
 
 	fmt.Fprintf(&b, "--%s\r\n", boundary)
 	fmt.Fprintf(&b, "Content-Type: text/plain; charset=UTF-8\r\n")
-	fmt.Fprintf(&b, "Content-Transfer-Encoding: 8bit\r\n\r\n")
-	fmt.Fprintf(&b, "%s\r\n\r\n", normalizeCRLF(plainBody))
+	fmt.Fprintf(&b, "Content-Transfer-Encoding: base64\r\n\r\n")
+	fmt.Fprintf(&b, "%s\r\n\r\n", encodeBase64Wrapped(plainBody))
 
 	fmt.Fprintf(&b, "--%s\r\n", boundary)
 	fmt.Fprintf(&b, "Content-Type: text/html; charset=UTF-8\r\n")
-	fmt.Fprintf(&b, "Content-Transfer-Encoding: 8bit\r\n\r\n")
-	fmt.Fprintf(&b, "%s\r\n\r\n", normalizeCRLF(htmlBody))
+	fmt.Fprintf(&b, "Content-Transfer-Encoding: base64\r\n\r\n")
+	fmt.Fprintf(&b, "%s\r\n\r\n", encodeBase64Wrapped(htmlBody))
 
 	fmt.Fprintf(&b, "--%s--\r\n", boundary)
 	return b.Bytes()
 }
 
-func normalizeCRLF(s string) string {
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	return strings.ReplaceAll(s, "\n", "\r\n")
+func encodeBase64Wrapped(s string) string {
+	encoded := base64.StdEncoding.EncodeToString([]byte(s))
+	if len(encoded) <= 76 {
+		return encoded
+	}
+	var b strings.Builder
+	b.Grow(len(encoded) + len(encoded)/38)
+	for i := 0; i < len(encoded); i += 76 {
+		end := i + 76
+		if end > len(encoded) {
+			end = len(encoded)
+		}
+		if i > 0 {
+			b.WriteString("\r\n")
+		}
+		b.WriteString(encoded[i:end])
+	}
+	return b.String()
 }
 
 func randomBoundary() string {
